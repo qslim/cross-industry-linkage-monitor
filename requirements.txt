@@ -1,0 +1,6 @@
+numpy>=1.19
+pandas>=1.1
+scipy>=1.5
+scikit-learn>=0.23
+matplotlib>=3.3
+akshare   # 仅用于抓取行业指数与沪深300数据

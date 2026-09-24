@@ -1,0 +1,7 @@
+__pycache__/
+# 运行时生成: 数据缓存、中间结果、论文表格与图
+paper/data/*
+!paper/data/industry_sector_map.csv
+paper/results/
+paper/tables/
+paper/figures/
