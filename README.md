@@ -5,9 +5,9 @@
 ## 内容
 
 - `graphspecad.py`: 核心方法 (相关图、归一化 Laplacian 谱基、多尺度岭回归残差、分量能量), 仅依赖 NumPy.
-- `paper/scripts/finance_case_graphspecad.py`: 数据抓取与主方法 (联动图、谱基、多尺度残差与 HBOS 密度评分); 生成主方法的区块 bootstrap 置信区间、分量消融 (表 9)、联动图统计与主要边 (附录表 A2、A3)、标签与参数稳健性 (附录表 A5、A9), 并绘制图 1 与附录图 A1.
+- `paper/scripts/finance_case_graphspecad.py`: 数据抓取与主方法 (联动图、谱基、多尺度残差与 HBOS 密度评分); 生成主方法的区块 bootstrap 置信区间、分量消融 (附录表 A10)、联动图统计与主要边 (附录表 A2、A3)、标签与参数稳健性 (附录表 A5、A9), 并绘制图 1 与附录图 A1.
 - `paper/scripts/finance_revision_experiments.py`: 文献指标对照、配对区块 bootstrap、Newey-West 回归、预先定义的事件库与随机基线、板块先验图与超参数网格、机制验证、行业口径标签、可复现细节表.
-- `paper/scripts/make_revision_paper_tables.py`: 把上述输出整理为论文中的表格, 并绘制图 2、图 3 与附录图 A2.
+- `paper/scripts/make_revision_paper_tables.py`: 把上述输出整理为论文中的表格, 并绘制图 2 与附录图 A2、A3.
 - `paper/scripts/temporal_robustness.py`: 固定校准起点、滚动验证窗口的稳健性表 (附录表 A6).
 - `paper/data/industry_sector_map.csv`: 80 个行业到 15 个板块的映射 (板块先验图与 DY 总溢出指数使用).
 

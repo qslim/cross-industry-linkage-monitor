@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 finance_revision_experiments.py 的结果整理为论文表格, 并重绘图 2、图 3 与附录图 A2.
+"""把 finance_revision_experiments.py 的结果整理为论文表格, 并重绘图 2 与附录图 A2、A3.
 
 读取 paper/results/*.csv 与 paper/data 缓存, 写入 paper/tables/*_paper.tex 与 paper/figures/*.pdf.
 """
@@ -22,6 +22,22 @@ TABLES = ROOT / "paper" / "tables"
 DATA = ROOT / "paper" / "data"
 FIGURES = ROOT / "paper" / "figures"
 RESULTS = ROOT / "paper" / "results"
+
+
+# 事件简称: 正文 §5.2、表6 与附录表 A11 统一使用. 只规范名称, 锚定日与窗口仍以 data/external_events.csv 为准.
+EVENT_SHORT_NAMES = {
+    "X1": "武汉封城", "X2": "海外疫情扩散", "X3": "2020年7月急涨", "X4": "核心资产回调", "X5": "双减政策",
+    "X6": "俄乌冲突", "X7": "上海封控", "X8": "2022年10月急跌", "X9": "防疫政策优化", "X10": "印花税减半",
+    "X11": "微盘股流动性冲击", "X12": "政策组合拳", "X13": "对等关税",
+}
+
+
+def match_events(external: pd.DataFrame, library: pd.DataFrame) -> list:
+    """外部事件与规则事件的对应: 外部事件窗口 [锚定日-5, 锚定日+10] 与规则事件窗口有重叠."""
+    pre = int(rv.EVENT_RULES["pre_days"])
+    union = library[library["规则"] == "U"]
+    return [(x["事件编号"], u["事件编号"]) for _, x in external.iterrows() for _, u in union.iterrows()
+            if int(x["起点位置"]) - pre <= int(u["终点位置"]) and int(x["终点位置"]) >= int(u["起点位置"])]
 
 
 def read(name: str) -> pd.DataFrame:
@@ -78,7 +94,7 @@ def make_event_heatmap_paper(path: Path, bundle, case: dict, events, plt) -> Non
 
 
 def make_figures():
-    """重绘图2、图3与图A2 (图1与图A1由 finance_case_graphspecad.py 绘制)."""
+    """重绘图2与图A2、A3 (图1与图A1由 finance_case_graphspecad.py 绘制)."""
     import matplotlib
     matplotlib.use("Agg")
     plt = fc.configure_matplotlib()
@@ -143,28 +159,31 @@ def main() -> None:
                ["方法", "预警日占比", "规则事件命中", "随机基线", "$p$", "中位提前期", "外部事件命中", "随机基线", "$p$"], rows, "lrrrrrrrr")
 
     # 4. 主方法逐事件表 (规则事件 U + 能量占比)
+    ex = pd.read_csv(DATA / "external_events.csv", encoding="utf-8-sig")
+    pairs = match_events(ex, pd.read_csv(DATA / "event_library.csv", encoding="utf-8-sig"))
     det = read("event_library_detail")
     mech = read("event_mechanism").set_index("事件")
     rows = []
     for _, r in det[det["事件"].str.startswith("U")].iterrows():
         m = mech.loc[r["事件"]]
-        rows.append([fc.latex_escape(r["事件"]), fc.latex_escape(r["窗口"]), fc.latex_escape(r["首次触发日"]),
+        names = "、".join(EVENT_SHORT_NAMES[x] for x, u in pairs if u == r["事件"]) or "--"
+        rows.append([fc.latex_escape(r["事件"]), names, fc.latex_escape(r["窗口"]), fc.latex_escape(r["首次触发日"]),
                      (f"{int(r['提前期'])}" if np.isfinite(r["提前期"]) else "--"), fc.latex_escape(r["峰值日"]), fmt(r["峰值分数"], 2),
                      fmt(m["低频能量占比"], 2), fmt(m["最大同向行业占比"], 2), fc.latex_escape(r["主要贡献行业"])])
     write_rows(TABLES / "event_detail_paper.tex",
-               ["事件", "窗口", "首次触发日", "提前期", "峰值日", "峰值分数", "低频能量占比", "最大同向行业占比", "主要贡献行业"], rows, "llllrrrrl")
+               ["编号", "事件简称", "窗口", "首次触发日", "提前期", "峰值日", "峰值分数", "\\makecell{低频能\\\\量占比}", "\\makecell{最大同向\\\\行业占比}", "主要贡献行业"], rows, "lllllrrrrl")
 
     # 5. 外部事件表
-    ex = pd.read_csv(DATA / "external_events.csv", encoding="utf-8-sig")
     det_x = det[det["事件"].str.startswith("X")].copy()
     det_x["编号"] = det_x["事件"].str.split(" ").str[0]
     det_x = det_x.set_index("编号")
     rows = []
     for _, r in ex.iterrows():
         d = det_x.loc[r["事件编号"]]
-        rows.append([fc.latex_escape(r["事件编号"]), fc.latex_escape(r["事件"]), fc.latex_escape(r["锚定日"]), fc.latex_escape(d["首次触发日"]),
+        matched = "、".join(u for x, u in pairs if x == r["事件编号"]) or "--"
+        rows.append([fc.latex_escape(r["事件编号"]), EVENT_SHORT_NAMES[r["事件编号"]], matched, fc.latex_escape(r["锚定日"]), fc.latex_escape(d["首次触发日"]),
                      (f"{int(d['提前期'])}" if np.isfinite(d["提前期"]) else "--"), fmt(d["峰值分数"], 2)])
-    write_rows(TABLES / "external_events_paper.tex", ["编号", "事件", "锚定日", "首次触发日", "提前期", "窗口峰值分数"], rows, "lllllr")
+    write_rows(TABLES / "external_events_paper.tex", ["编号", "事件简称", "对应规则事件", "锚定日", "首次触发日", "提前期", "窗口峰值分数"], rows, "llllllr")
 
     # 6. 机制验证表 (论文行)
     mv = read("mechanism_validation")

@@ -777,6 +777,29 @@ def case_rows(case: dict, main: fc.ScoreBundle, components: pd.DataFrame, date: 
     return pd.DataFrame(rows)
 
 
+FORM_EXAMPLE_DATES = ("2024-02-05", "2022-06-30", "2021-09-28")  # 引言示例: 共同冲击、局部背离、结构失衡
+
+
+def form_example_rows(case: dict, main: fc.ScoreBundle, components: pd.DataFrame) -> pd.DataFrame:
+    """引言三个示例交易日的行情与分量在校准期分布中的分位 (§1、§6.3); 仅作概念说明, 不是检验样本."""
+    n_high = main.detector.basis_.high_basis.shape[1]
+    n_low = main.detector.basis_.low_basis.shape[1]
+    components = components.assign(high_share=components["low_share"] * (components["high_energy"] * n_high) / (components["low_energy"] * n_low))
+    calib = components.loc[case["train"].index]
+    score = pd.Series(fc.clean_scores(main.test_score), index=case["test"].index)
+    rows = []
+    for date in FORM_EXAMPLE_DATES:
+        day = pd.Timestamp(date)
+        ret = case["test"].loc[day]
+        rows.append({"日期": date, "沪深300收益(%)": float(case["csi_test"].loc[day]), "上涨行业数": int((ret > 0).sum()), "下跌行业数": int((ret < 0).sum()),
+                     **{f"{name}校准期分位": float((calib[c] <= components.loc[day, c]).mean())
+                        for c, name in (("low_share", "低频能量占比"), ("high_share", "高频能量占比"), ("graph_tv", "图总变差"))},
+                     "预警分数": float(score.loc[day]), "是否预警": bool(score.loc[day] > main.threshold),
+                     "收益最低3行业": "、".join(f"{k}({v:.1f})" for k, v in ret.nsmallest(3).items()),
+                     "收益最高3行业": "、".join(f"{k}({v:.1f})" for k, v in ret.nlargest(3).items())})
+    return pd.DataFrame(rows)
+
+
 GARCH_SYMBOLS = {"mu": r"\mu", "omega": r"\omega", "alpha": r"\alpha", "beta": r"\beta"}
 
 
@@ -874,7 +897,7 @@ def main() -> None:
     hac = mechanism_regression_hac_rows(case["csi_test"], main_b)
     _write(hac, "mechanism_regression_hac")
 
-    # (4) 事件库评价 (表5、表6、表A10)
+    # (4) 事件库评价 (表5、表6、表A11)
     event_bundles = {k: all_bundles[k] for k in ("main", "nograph", "random", "permuted", "market")}
     summary = event_summary_rows(event_bundles, library, external)
     _write(summary, "event_library_summary")
@@ -904,9 +927,10 @@ def main() -> None:
     _write(alt, "alt_label_comparison")
     base.to_csv(RESULTS / "alt_label_base_rates.csv", index=False, encoding="utf-8-sig")
 
-    # (8) 2024-02-05 案例 (6.3 节) 与可复现细节 (表A1)
+    # (8) 2024-02-05 案例 (6.3 节)、三类形态的示例交易日 (引言、6.3 节) 与可复现细节 (表A1)
     case_df = case_rows(case, main_b, components)
     _write(case_df, "case_20240205")
+    _write(form_example_rows(case, main_b, components), "form_examples")
     repro = pd.DataFrame(reproducibility_rows(case, garch_params, min_corr))
     _write(repro, "repro_details")
 

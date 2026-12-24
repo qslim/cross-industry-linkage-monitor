@@ -2,7 +2,7 @@
 """A 股行业指数案例: 主方法的校准、评分与论文中的部分表图.
 
 以同花顺行业指数为通道, 仅用 2014--2019 年校准期拟合联动图、谱基、残差模型与 HBOS 密度, 阈值取校准期
-分数的 0.99 分位. 写出主方法的区块 bootstrap 置信区间 (§6.1)、分量消融 (表9)、联动图统计与主要边
+分数的 0.99 分位. 写出主方法的区块 bootstrap 置信区间 (§6.1)、分量消融 (附录表A10)、联动图统计与主要边
 (附录表A2、A3)、标签稳健性 (附录表A5)、参数稳健性 (附录表A9), 以及图1与附录图A1.
 """
 
@@ -708,9 +708,12 @@ def make_method_diagram(path: Path) -> None:
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
+    import matplotlib
+    # \mathbfit 自 matplotlib 3.8 起可用, 低版本改用直立粗体
+    bold = "mathbfit" if tuple(int(v) for v in matplotlib.__version__.split(".")[:2]) >= (3, 8) else "mathbf"
     boxes = [
         (0.005, 0.60, 0.210, 0.30, "行业收益率状态\n$x_{t,c}$"),
-        (0.263, 0.60, 0.210, 0.30, "校准期相关图\n$\\mathbfit{A},\\mathbfit{D},\\mathbfit{L}$"),
+        (0.263, 0.60, 0.210, 0.30, "校准期相关图\n$" + ",".join(f"\\{bold}{{{m}}}" for m in "ADL") + "$"),
         (0.522, 0.60, 0.210, 0.30, "图Laplacian谱基\n低频/高频"),
         (0.780, 0.60, 0.210, 0.30, "联动结构残差与\n分量能量"),
         (0.350, 0.08, 0.230, 0.30, "校准期密度估计\n预警分数"),
@@ -851,7 +854,7 @@ def main() -> None:
         table_dir / "main_bootstrap_ci.csv", index=False)
     print("[case] 95% CI " + "; ".join(f"{k}=[{lo:.4f}, {hi:.4f}]" for k, (lo, hi) in ci.items()))
 
-    # 分量消融 (表9)
+    # 分量消融 (附录表A10)
     component_specs = [
         ("时间残差单项", [0]),
         ("联动结构残差单项", [1]),
